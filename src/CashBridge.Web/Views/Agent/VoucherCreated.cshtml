@@ -1,0 +1,22 @@
+@model VoucherResult
+@{
+    ViewData["Title"] = "Voucher created";
+    var zar = System.Globalization.CultureInfo.GetCultureInfo("en-ZA");
+}
+<section class="success-card">
+    <div class="success-icon">✓</div>
+    <div class="eyebrow">Voucher created</div>
+    <h2>Cash-out voucher ready</h2>
+    <div class="amount green-text">@Model.Amount.ToString("C", zar)</div>
+    <p>Voucher for <b>@Model.SenderName</b></p>
+    <dl>
+        <dt>Voucher code</dt>
+        <dd><strong>@Model.Code</strong></dd>
+        <dt>One-time PIN</dt>
+        <dd><strong>@Model.Pin</strong></dd>
+        <dt>Status</dt>
+        <dd>@Model.Status</dd>
+    </dl>
+    <div class="notice warning">Give the code and PIN only to the intended recipient. This PIN is shown once; do not refresh this page before recording it securely.</div>
+    <a class="button block" asp-action="Dashboard">Return to dashboard</a>
+</section>

@@ -1,0 +1,12 @@
+@model DepositVm
+@{ViewData["Title"]="Direct deposit";}
+<section class="form-card wide"><div class="eyebrow">Agent service</div><h2>Direct deposit</h2><p>Accept cash, then enter the recipient details.
+    </p><div asp-validation-summary="ModelOnly" class="validation"></div><form asp-action="Deposit" method="post">
+        <div class="field"><label asp-for="Amount">Amount (ZAR)</label>
+            <input asp-for="Amount"
+                   type="number"
+                   min="0.01"
+                   max="4999.99"
+                   step="0.01"
+                   placeholder="200.00">
+            <span asp-validation-for="Amount"></span></div><div class="field"><label asp-for="ReceiverName">Receiver full name</label><input asp-for="ReceiverName"></div><div class="field"><label asp-for="ReceiverBank">Receiver bank</label><select asp-for="ReceiverBank"><option value="">Select bank</option><option>FNB</option><option>Standard Bank</option><option>Capitec</option><option>Nedbank</option><option>Absa</option></select></div><div class="field"><label asp-for="ReceiverAccount">Receiver account number</label><input asp-for="ReceiverAccount" inputmode="numeric" maxlength="20"></div><div class="notice warning">Mock Bank Service only. No bank is contacted and no money is transferred.</div><button class="button block green">DEPOSIT CASH</button></form></section>

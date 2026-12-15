@@ -1,0 +1,2 @@
+@model RedeemResult
+@{ViewData["Title"]="Voucher redeemed";var zar=System.Globalization.CultureInfo.GetCultureInfo("en-ZA");}<section class="success-card"><div class="success-icon">✓</div><div class="eyebrow">Voucher verified</div><h2>Voucher redeemed</h2><div class="amount green-text">@Model.Amount.ToString("C",zar)</div><p>Voucher <b>@Model.Code</b> is now marked as REDEEMED.</p><div class="notice success">You may hand cash to the recipient after checking their original ID.</div><a class="button block" asp-action="Dashboard">Return to dashboard</a></section>
