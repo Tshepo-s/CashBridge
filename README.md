@@ -86,10 +86,10 @@ Open `https://localhost:7201`. If you change the API port, update `Api:BaseUrl` 
 
 ## 3. Create an agent account
 
-1. Register through the MVC site. All public registrations are assigned `CUSTOMER`.
+1. Register through the MVC site. All public registrations are assigned `AGENT`.
 2. Open Firestore → `users`.
 3. Find the document whose ID matches the user's Firebase Authentication UID.
-4. Change `role` from `CUSTOMER` to `AGENT`; set `shopName`.
+4. Change `role`  to `AGENT`; set `shopName`.
 5. Sign out and sign in again.
 
 The public registration form cannot assign AGENT privileges. Do not add an unrestricted role-update endpoint; build a protected administrator workflow before production.
