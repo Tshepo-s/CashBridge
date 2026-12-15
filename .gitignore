@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.vs/
+.vscode/
+*.user
+*.suo
+**/firebase-service-account.json
+**/appsettings.Development.json
+**/secrets.json
+.env
