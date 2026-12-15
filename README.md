@@ -1,100 +1,80 @@
-# CashBridge MVC + Web API
+# CashBridge
 
-CashBridge is a South African cash-to-bank prototype built with ASP.NET Core MVC (Razor Views), ASP.NET Core Web API, Firebase Authentication and Cloud Firestore.
+**Send cash to any bank account through a local shop, even when the sender has no money in a bank account.**
 
-## Important banking limitation
+🔗 **Live app:** https://cashbridge-gv0l.onrender.com
+> The app runs on Render's free tier. If it has been idle, the first page can take up to about a minute to load. Please wait and refresh once.
 
-Direct deposits use a Mock Bank Service. The API writes a `DIRECT` transaction with `COMPLETED` status, but it does not contact FNB, Standard Bank, Capitec, Nedbank or Absa and does not move or settle money. Do not accept customer cash on the representation that a bank account has been credited. A real product needs a regulated payment partner, appropriate licensing/compliance review, fraud controls and reconciliation.
+## The problem
 
-## Credential handling
+Earlier this year my father was holding R200 in cash but had no money in his bank account. He needed to send money to someone, but he could not, because he was standing near an FNB ATM and the person who needed the money banks with Standard Bank. An ATM can only deposit into an account at the same bank. Cash in hand therefore could not become a payment, and I missed out on a learnership/internship opportunity because of it.
 
-The previously supplied project archive contained a Firebase service-account private key in both the source tree and compiled output, and a Firebase Web API key in `appsettings.json`. Treat the service-account key as compromised: delete/revoke that key in Google Cloud IAM, generate a replacement, and use only the replacement locally. Restrict the Firebase Web API key to the APIs it needs, especially Identity Toolkit API. The repaired source archive contains neither credential.
+The gap is simple: **people who hold cash but have no bank balance have no easy way to move that cash to someone at a different bank.** This affects anyone who is paid in cash, is between paydays, or lives near the "wrong" bank's ATM.
 
-## Architecture
+## The solution
 
-- `src/CashBridge.Web`: MVC pages, Razor Views, responsive CSS and server-side session.
-- `src/CashBridge.Api`: REST endpoints, Firebase ID-token verification, role checks, validation and Firestore operations.
-- Firebase Authentication: email/password registration and login.
-- Cloud Firestore: `users`, `transactions`, `vouchers`.
+CashBridge turns a local shop into a cash-to-bank bridge. The customer hands cash to a shop agent, and the agent uses CashBridge in one of two ways:
 
-MVC calls the API over HTTP. MVC does not access Firestore directly. API requests from the MVC server include the Firebase ID token as a Bearer token.
+1. **Direct deposit:** the agent enters the receiver's name, bank and account number, and the deposit is recorded against that account.
+2. **Voucher:** the agent creates a voucher with a code and a one-time PIN. The customer gives the code and PIN to the receiver, and any CashBridge agent can redeem it. A voucher can be redeemed only once.
 
-## Requirements
+Shops earn a small commission on each transaction, which gives them a reason to offer the service.
 
-- .NET 9 SDK
-- Firebase project
-- Firebase Authentication Email/Password provider enabled
-- Cloud Firestore database
-- Firebase Web API key
-- Firebase service-account JSON file
+## Test access
 
-## 1. Configure Firebase
+| Role | Email | Password |
+|---|---|---|
+| Shop agent | [your test email] | [your test password] |
 
-1. Create a project at https://console.firebase.google.com/.
-2. Enable Authentication → Sign-in method → Email/Password.
-3. Create a Cloud Firestore database.
-4. In Project settings → General, register a Web app and copy the Web API key.
-5. In Project settings → Service accounts, generate a new private key JSON. Keep this file private.
-6. Save the newly generated file as `src/CashBridge.Api/firebase-service-account.json`. This file is intentionally excluded from the repository.
-7. Set the API key and voucher PIN pepper using .NET User Secrets from the solution root:
+Registering a new account on the site also creates an agent account. All data in the app is made-up test data.
 
-```powershell
-dotnet user-secrets set "Firebase:WebApiKey" "YOUR_FIREBASE_WEB_API_KEY" --project src/CashBridge.Api
-dotnet user-secrets set "Voucher:PinPepper" "YOUR_RANDOM_SECRET_AT_LEAST_32_CHARACTERS" --project src/CashBridge.Api
-```
+**Suggested walkthrough for reviewers:**
+1. Log in with the agent account.
+2. Open **Dashboard** to see today's totals.
+3. Make a **Deposit** with a fictional receiver.
+4. **Create a voucher** and note the code and PIN.
+5. **Redeem the voucher** with the code and PIN. Redeeming it a second time is rejected.
+6. Open **History** and search by receiver name or voucher code.
 
-The Firebase Project ID is kept in `appsettings.json`; the Web API key, service-account JSON and PIN pepper are not. Generate the PIN pepper with:
+## Important limitation (honest note)
 
-```powershell
-$pepper = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
-dotnet user-secrets set "Voucher:PinPepper" "$pepper" --project src/CashBridge.Api
-```
+Direct deposits use a **mock bank service**. The app records the deposit as completed, but it does **not** contact FNB, Standard Bank, Capitec, Nedbank or Absa and does not move real money. A real product needs a regulated payment partner, licensing, fraud controls and reconciliation. Commission is calculated only, not paid out.
 
-For deployment, use the hosting provider's secret/environment-variable settings and a protected service-account secret file. Never commit credentials or place them in `wwwroot`.
+## How it is built
 
-## 2. Start both projects
+- **ASP.NET Core MVC (.NET 9)**: the website agents use (`src/CashBridge.Web`)
+- **ASP.NET Core Web API (.NET 9)**: validation, role checks and business logic (`src/CashBridge.Api`)
+- **Firebase Authentication**: email/password login
+- **Cloud Firestore**: `users`, `transactions` and `vouchers` collections
+- **Render (free tier)**: two Docker web services, one for the API and one for the website
 
-Open a terminal in the folder containing `CashBridge.sln`.
+The website never touches the database directly. It sends the user's Firebase token to the API, and the API checks the token and the user's role before doing anything.
 
-Trust the local HTTPS development certificate if required:
+### Security choices
+- Voucher PINs are stored only as HMAC hashes, never in plain text.
+- Voucher redemption uses a Firestore transaction, so two simultaneous requests cannot redeem the same voucher.
+- Only the last four digits of the recipient's ID are kept.
+- Secrets (Firebase key, API key, PIN pepper) live in Render environment variables and secret files. None are in this repository.
+- Only made-up test data is used.
 
-```powershell
-dotnet dev-certs https --trust
-```
+## Run it locally
 
-Restore packages:
+Requirements: .NET 9 SDK, a Firebase project with Email/Password sign-in and Firestore enabled.
 
-```powershell
-dotnet restore
-```
+1. Generate a service-account key in Firebase and save it as `src/CashBridge.Api/firebase-service-account.json` (it is git-ignored).
+2. Set the secrets from the repo root:
+   ```powershell
+   dotnet user-secrets set "Firebase:WebApiKey" "YOUR_KEY" --project src/CashBridge.Api
+   dotnet user-secrets set "Voucher:PinPepper" "RANDOM_32+_CHARACTERS" --project src/CashBridge.Api
+   ```
+3. Start the API: `dotnet run --project src/CashBridge.Api` (https://localhost:7101)
+4. Start the website: `dotnet run --project src/CashBridge.Web` (https://localhost:7201)
 
-Terminal 1; start the API:
+## Deployment (Render)
 
-```powershell
-dotnet run --project src/CashBridge.Api
-```
+See [DEPLOY.md](DEPLOY.md). Two Docker web services are built from this repo (`Dockerfile.api` and `Dockerfile.web`). The website's `Api__BaseUrl` setting points to the API's public URL.
 
-The API listens on `https://localhost:7101`; Swagger is at `https://localhost:7101/swagger`.
-
-Terminal 2; start MVC:
-
-```powershell
-dotnet run --project src/CashBridge.Web
-```
-
-Open `https://localhost:7201`. If you change the API port, update `Api:BaseUrl` in `src/CashBridge.Web/appsettings.json`.
-
-## 3. Create an agent account
-
-1. Register through the MVC site. All public registrations are assigned `AGENT`.
-2. Open Firestore → `users`.
-3. Find the document whose ID matches the user's Firebase Authentication UID.
-4. Change `role`  to `AGENT`; set `shopName`.
-5. Sign out and sign in again.
-
-The public registration form cannot assign AGENT privileges. Do not add an unrestricted role-update endpoint; build a protected administrator workflow before production.
-
-## 4. API endpoints
+## API endpoints
 
 | Method | Endpoint | Access |
 |---|---|---|
@@ -107,38 +87,10 @@ The public registration form cannot assign AGENT privileges. Do not add an unres
 | POST | `/api/vouchers` | Agent |
 | POST | `/api/vouchers/redeem` | Agent |
 
-The API verifies Firebase ID tokens with Firebase Admin and checks `users/{uid}.role == AGENT` for agent operations.
-
-## 5. Firestore collections
-
-`users/{uid}`: `name`, `role`, `phone`, `shopName`, `email`, `createdAt`.
-
-`transactions/{transactionId}`: `type`, `amount`, `senderName`, `receiverName`, `receiverBank`, `receiverAccount`, `status`, `createdAt`, `agentId`, `agentName`, `commission`, `voucherCode`, `bankService`, `simulated`.
-
-`vouchers/{code}`: `code`, `pinHash`, `amount`, `senderName`, `status`, `createdAt`, `redeemedAt`, `agentId`, `agentName`, `commission`, `recipientIdLast4`, `redeemedByAgentId`.
-
-Voucher PINs are stored as HMAC hashes. Redemption uses a Firestore transaction, so two simultaneous redemption requests cannot both change an active voucher to redeemed. The full ID number is not stored; only its final four digits are retained.
-
-## 7. Local verification
-
-1. Set `Firebase:WebApiKey` and `Voucher:PinPepper` with the commands above, and place the replacement service-account JSON at the documented path.
-2. Run `dotnet restore` and `dotnet build` from the solution root.
-3. Start the API with `dotnet run --project src/CashBridge.Api`; confirm `https://localhost:7101/swagger` opens.
-4. In Swagger, call `POST /api/auth/register` with a new test email. Confirm the account appears under Firebase Authentication → Users and that `users/{uid}` appears in Firestore.
-5. Start MVC with `dotnet run --project src/CashBridge.Web`; open `https://localhost:7201` and register a separate test agent account.
-6. In Firestore, change only that test account's `users/{uid}.role` to `AGENT`, set `shopName`, sign out of MVC, and sign in again.
-7. In the agent dashboard, submit a simulated direct deposit using fictional recipient details. Confirm a `DIRECT` record appears in `transactions`.
-8. Create a voucher; record the displayed code and PIN. Confirm a `vouchers/{code}` document appears and its `pinHash` does not contain the PIN.
-9. Redeem the voucher once using synthetic test data. Confirm the voucher status becomes `REDEEMED` and a `VOUCHER_REDEMPTION` transaction appears. Try redeeming it again; the API should reject it.
-10. Open transaction history and test search by the full synthetic account number, voucher code and recipient name.
-
-Use fictional data only. The direct-deposit workflow is simulated and must not be used to represent a real bank credit.
-
-## 8. Production requirements
-
-- Firebase Admin SDK bypasses Firestore Security Rules. This API therefore performs authorization itself. Never expose the service-account key.
-- Add rate limiting for login and voucher PIN attempts, voucher expiry, audit logs, monitoring, backup/recovery and a controlled admin/agent onboarding process.
-- Configure secure session cookies, HTTPS-only deployment and distributed session storage for multiple MVC instances. Keep CSRF protection enabled on MVC forms.
-- Add proper South African ID checksum validation and establish a lawful purpose and retention policy before processing identity data.
-- The commission is a calculation only; no commission is settled.
-- Real transfers require a regulated payment partner. Firebase alone cannot initiate interbank transfers.
+## What I would build next
+- Integrate a regulated payment partner so deposits really settle
+- Voucher expiry and limits on wrong PIN attempts
+- A controlled onboarding flow for new shop agents, with an admin role
+- A customer view so receivers can check a voucher's status
+- SMS notifications to the sender and receiver
+- Audit logs and monitoring
