@@ -24,7 +24,7 @@ Shops earn a small commission on each transaction, which gives them a reason to 
 
 | Role | Email | Password |
 |---|---|---|
-| Shop agent | [your test email] | [your test password] |
+| Shop agent | agent.test@example.com | 1234567890Ts## |
 
 Registering a new account on the site also creates an agent account. All data in the app is made-up test data.
 
